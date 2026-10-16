@@ -48,3 +48,13 @@ E. 구독 한도 초과 시 대기/수동 처리 가능하도록 설계한다.
 
 ## 다음 개발 작업
 첫 작업은 **read-only 환경·인증·스킬 실행 가능성 조사**로 한정한다. 이후 사용자가 승인하면 최소 로컬 웹 UI 구현에 착수한다. Codex 구현 전 Git 상태 확인, 이력 재작성 금지, 진행 중 작업의 결과 검토 후 다음 단계 착수.
+
+
+## 확정 운영 정책 — GitHub는 보관용 (2026-10-16)
+- **GitHub Actions 사용 금지.** `.github/workflows` 신규 생성·수정·실행 금지. 기존 워크플로가 있다면 임의 삭제하지 않고 현황만 보고한다.
+- CI/CD, GitHub-hosted runner, 자동 배포, 원격 빌드/테스트 사용 금지.
+- **개발·빌드·테스트·AI 실행·DB는 모두 Windows 로컬에서만 수행**한다.
+- **Docker 사용 금지.** MariaDB는 Windows localhost 설치본을 활용하며 STORYO 전용 DB/최소 권한 계정을 분리한다.
+- GitHub는 소스코드·설계 문서·변경 이력의 **보관 및 버전 관리** 용도로만 사용한다. 게시글 원고·개인 데이터·API 비밀정보·DB 덤프를 Git에 무분별하게 올리지 않는다.
+- Git 변경 시 fetch/status/HEAD/ahead/behind 확인, 기존 작업 보존, force push/reset/rebase/amend/squash/history rewrite 금지.
+- 이 정책은 향후 Codex 작업 프롬프트와 개발 설계에 지속 적용한다.
