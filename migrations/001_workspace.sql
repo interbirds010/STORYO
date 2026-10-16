@@ -1,0 +1,38 @@
+CREATE TABLE IF NOT EXISTS storyo_workspaces (
+ id CHAR(36) PRIMARY KEY,
+ title VARCHAR(255) NOT NULL,
+ document LONGTEXT NOT NULL CHECK (JSON_VALID(document)),
+ revision INT NOT NULL DEFAULT 0,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
+);
+CREATE TABLE IF NOT EXISTS storyo_versions (
+ id CHAR(36) PRIMARY KEY,
+ workspace_id CHAR(36) NOT NULL,
+ version_no INT NOT NULL,
+ stage VARCHAR(30) NOT NULL,
+ title VARCHAR(255) NOT NULL,
+ content MEDIUMTEXT NOT NULL,
+ parent_id CHAR(36) NULL,
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ UNIQUE KEY workspace_version (workspace_id, version_no),
+ FOREIGN KEY (workspace_id) REFERENCES storyo_workspaces(id)
+);
+CREATE TABLE IF NOT EXISTS storyo_jobs (
+ id CHAR(36) PRIMARY KEY,
+ workspace_id CHAR(36) NULL,
+ task VARCHAR(30) NOT NULL,
+ state VARCHAR(30) NOT NULL,
+ detail LONGTEXT NOT NULL CHECK (JSON_VALID(detail)),
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ FOREIGN KEY (workspace_id) REFERENCES storyo_workspaces(id)
+);
+CREATE TABLE IF NOT EXISTS storyo_assets (
+ id CHAR(36) PRIMARY KEY,
+ workspace_id CHAR(36) NOT NULL,
+ card_id VARCHAR(80) NOT NULL,
+ metadata LONGTEXT NOT NULL CHECK (JSON_VALID(metadata)),
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ FOREIGN KEY (workspace_id) REFERENCES storyo_workspaces(id)
+);

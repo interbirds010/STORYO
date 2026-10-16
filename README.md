@@ -1,5 +1,18 @@
 # STORYO — 제품 기획 및 개발 기준선
 
+## 로컬 개발 버전 실행
+
+Windows 네이티브 MariaDB와 기존 ChatGPT 인증 Codex를 사용하는 첫 로컬 작업실을 구현했습니다. 실행·보안 경계·지원 범위는 [로컬 개발 안내](docs/LOCAL_DEVELOPMENT.md)를 참고하세요.
+
+```powershell
+npm ci
+npm run db:migrate
+npm run diagnose
+npm run dev
+```
+
+접속: **http://127.0.0.1:3107**. 기존 STORYO 전용 DB/계정 설정이 필요합니다. 데이터베이스 설치·서비스 재시작·API 결제를 자동 수행하지 않습니다. 원문 확인 실패는 상태로 표시하며, 실행 성공을 콘텐츠 품질 또는 핵심 MVP 전체 완성으로 간주하지 않습니다. 테스트와 빌드는 Windows 로컬에서만 수행합니다.
+
 > **필독 — [STORYO 제품 핵심 계약](docs/PRODUCT_NON_NEGOTIABLES.md)**  
 > **기본 사용 흐름은 '빈 입력 → [주제 발굴] 버튼 → AI가 주제 10개와 근거 조사 → 사용자 선택 → AI의 실제 자료 조사 → 스토리 3안 → 원고 생성 → 사람 승인'이다.**  
 > 사용자의 주제 입력·자료 등록은 **선택 보조 기능**이며 기본 필수 조건이 아니다.  
