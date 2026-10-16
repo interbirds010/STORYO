@@ -257,3 +257,7 @@ export function validateReview(output, research) {
       findings.some((f) => ["uncertain", "unsupported"].includes(f.status)),
   };
 }
+
+export function reviewPrompt(current, research, evidence) {
+  return `사실 검증자 역할이다. 원고 ${JSON.stringify(current)}\n자료 ${evidence}\n원문 구간 목록 ${JSON.stringify(evidencePassages(research))}\n원고 주장을 항목별 검토하고 sourceUrls와 passageIds(위 목록의 ID)로 연결하라. 인용문은 서버가 원본 그대로 붙인다. 제품명·가격·사용량·시험 조건·발표일을 문맥까지 대조하라. supported는 verified 원문 구간과 메타데이터가 주장 전체를 직접 뒷받침할 때만 허용하라. 범위의 최저/최고를 같은 제품의 변화로 연결하거나 독립적인 제조사 제품을 시험대상과 동일시하면 unsupported. 자료가 뒷받침하지 않는 수치/성능/가상 체험은 unsupported, 중요한 시점/조건 누락은 uncertain. 웹을 새로 검색한 척하지 마라. 스타일 점수로 사실 PASS를 대체하지 마라. 편집 제안·명시적 가정·생활 해석은 측정 사실과 구분되면 interpretation으로 기록하고 passageIds는 비워둘 수 있다. requiredCaveats에 본문에 꼭 남겨야 할 핵심 조건/안전/한계만 기록하라. 반복 주의문으로 본문을 채우지 말고 검증 기록을 별도 유지한다. 하나라도 unsupported/uncertain이면 needsChanges=true. 내용 재작성은 하지 마라.`;
+}
