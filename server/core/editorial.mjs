@@ -2,7 +2,7 @@ import { z } from "zod";
 import { EngineError } from "./engine.mjs";
 import { normalize, quotePosition } from "./sources.mjs";
 
-export const promptVersion = "phase1-editorial-20261016-v3";
+export const promptVersion = "phase1-plain-language-20261016-v4";
 const short = z.string().min(1).max(900);
 export const writingSchema = z
   .object({
@@ -56,6 +56,12 @@ export const writingSchema = z
   .strict();
 
 export const narrativeRules = `독자는 하나의 궁금증을 따라가며 실제 근거에서 답을 발견한다.
+일반 독자에게 옆에서 이야기하듯 부드러운 한국어로 쓴다. 독자가 한 번 읽고 바로 이해할 수 있도록 제목과 문장의 정보 순서를 다시 잡는다. '싼'을 '저렴한'으로 바꾸는 정도로 끝내지 않는다.
+제목에는 무엇을 알아보는 글인지 바로 드러낸다. 가격 단위와 세탁 상황을 꼬아 만든 질문이나 추상적인 대비로 독자에게 해석을 맡기지 않는다.
+도입에서는 나눗셈·공식·비교 조건부터 설명하지 않는다. 독자가 모습을 떠올릴 수 있는 일상의 장면에서 시작하고 그 상황에서 세제를 고를 때의 궁금증으로 자연스럽게 이어간다. 구매/사용을 직접 해봤다고 말하지 않는다.
+내부 계획·검증 기록의 문체를 본문으로 옮기지 않는다. '산정 조건', '반영한 비용', '후보', '투입 개수' 같은 추상적 압축 표현보다 '빨래 한 번에 쓰는 세제', '두 제품', '몇 알을 쓰는지'처럼 대상을 풀어 말한다. '빠는 양'보다는 '세탁하는 양'처럼 뜻이 바로 잡히는 표현을 쓴다.
+한 문장에 숫자·조건·단위를 겹치지 말고 필요한 정보를 앞뒤 문장에 나눈다. 숫자를 삭제해 쉽게 보이게 하지 말고, 숫자가 무엇을 뜻하는지 쉬운 말로 연결한다.
+친절하게 설명하되 어린아이를 가르치듯 단순화하거나 가벼운 농담·과장으로 재미를 만들지 않는다. 앞 문단에서 생긴 궁금증에 다음 문단이 답하며 읽는 재미를 만든다. '그런데/여기서/결국'을 연결 접착제처럼 반복하지 않는다.
 쓰기 전에 plan으로 독자의 질문, 일반적인 생활 상황, 도입의 궁금증, 중반의 새 사실, 결론을 짧게 설계한다.
 선택한 스토리의 질문과 약속을 존중하되, 기존 원고의 지루한 순서를 답습하지 않는다.
 도입은 관련 있는 생활의 작은 판단에서 시작한다. 특정 가족의 구매·사용 경험이나 직접 시험한 장면은 만들지 않는다.
@@ -74,6 +80,7 @@ v3는 연결·호흡의 참조다. 문장/도입/제품명/숫자를 복사하�
 export function writingPrompt({
   role,
   reference,
+  plainLanguage = "",
   evidence,
   story,
   current,
@@ -82,12 +89,20 @@ export function writingPrompt({
   return `${narrativeRules}\n역할: ${role === "writer" ? "스토리 작가" : "문장 편집자"}.
 ${role === "editor" ? "이미 검토된 초안을 편집한다. 사실 검토 기록을 먼저 읽고 핵심 수치·조건·중요한 한계를 잃지 마라. 확인된 원문에서 새로운 사실을 사용했다면 facts와 changes에 명시하여 재검증 대상으로 남겨라. 불확실한 내용을 확정하거나 근거 부족을 주의문만 붙여 살리지 마라." : "독자의 질문을 먼저 설계하고 supported 자료와 확인된 원문만으로 새로운 초안을 작성한다."}
 스타일 참고(내용은 근거 아님):\n${reference}
+이번 문체 편집 계약(작가·편집자 모두 적용):\n${plainLanguage}
 검증 자료:\n${JSON.stringify(evidence)}
 선택 가능한 원문 구간 (인용문은 서버가 원본 그대로 연결):\n${JSON.stringify(evidencePassages(evidence.research || evidence))}
 사용자가 선택한 스토리:\n${JSON.stringify(story)}
 ${current ? `기존 원고:\n${JSON.stringify({ title: current.title, content: current.content })}` : ""}
 ${review ? `원고와 분리된 검증 기록:\n${JSON.stringify(review)}` : ""}
-plan/facts/paragraphs/changes를 반환하라. 문단이 같은 설명을 반복한다면 제출 전에 삭제·통합하라.`;
+plan/facts/paragraphs/changes를 반환하라. 제출 전 제목과 본문만 다시 읽고, 한 번에 뜻이 잡히지 않는 문장·보고서 같은 압축 표현·반복 설명을 자연스러운 일상어로 다시 써라. 중요한 사실·조건·안전 정보는 지키고, 새 사실이나 비교를 추가했다면 changes에 밝혀 재검증 대상으로 남겨라.`;
+}
+
+export function selectVersionReview(document, records, versionId) {
+  if (document.review?.versionId === versionId) return document.review;
+  return (
+    records.find((r) => r.versionId === versionId && r.review)?.review || null
+  );
 }
 
 export function evidencePassages(research) {

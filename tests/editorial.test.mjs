@@ -4,6 +4,7 @@ import {
   materializeWriting,
   validateReview,
   writingPrompt,
+  selectVersionReview,
 } from "../server/core/editorial.mjs";
 import { jobRequest } from "../server/core/contracts.mjs";
 
@@ -47,6 +48,25 @@ const writing = () => ({
     factIds: i === 2 ? ["F1"] : [],
   })),
   changes: ["계산 기준을 되풀이한 문단 통합"],
+});
+test("comparison editing uses only that version's preserved review without changing the active review", () => {
+  const active = {
+    versionId: "active",
+    needsChanges: false,
+    summary: "현재 원고의 검증",
+  };
+  const candidate = {
+    versionId: "candidate",
+    needsChanges: false,
+    summary: "비교 원고의 검증",
+  };
+  const document = { review: active, approvedVersionId: "active" };
+  const before = structuredClone(document);
+  const records = [{ versionId: "candidate", review: candidate }];
+  assert.equal(selectVersionReview(document, records, "candidate"), candidate);
+  assert.equal(selectVersionReview(document, records, "active"), active);
+  assert.equal(selectVersionReview(document, records, "unknown"), null);
+  assert.deepEqual(document, before);
 });
 test("writing keeps internal planning out of prose and builds sources from verified evidence", () => {
   const r = materializeWriting(writing(), research);
@@ -177,10 +197,14 @@ test("subscription job contract preserves input-free discovery and existing stag
   const prompt = writingPrompt({
     role: "writer",
     reference: "文体参照",
+    plainLanguage: "사용자 문체 계약: 첫 번째 읽기에 뜻을 알 수 있는 일상어",
     evidence: research,
     story: { question: "사용자 선택 질문" },
   });
   assert.ok(prompt.includes("가격 역전"));
   assert.ok(prompt.includes("사용자 선택 질문"));
   assert.ok(prompt.includes("스토리 작가"));
+  assert.ok(
+    prompt.includes("사용자 문체 계약: 첫 번째 읽기에 뜻을 알 수 있는 일상어"),
+  );
 });

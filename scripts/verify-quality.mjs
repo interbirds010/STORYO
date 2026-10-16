@@ -3,7 +3,7 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { isDeepStrictEqual } from "node:util";
-const [root, phase] = process.argv.slice(2);
+const [root, phase, baseVersionNumber] = process.argv.slice(2);
 if (!root || !["after-generation", "after-restart"].includes(phase))
   throw new Error("External evidence root and phase required");
 const original = JSON.parse(
@@ -12,6 +12,15 @@ const original = JSON.parse(
 const w = await (
   await fetch("http://127.0.0.1:3107/api/workspaces/" + original.id)
 ).json();
+const baseVersion = original.versions.find((v) =>
+  baseVersionNumber
+    ? v.version_no === Number(baseVersionNumber)
+    : v.id === original.document.currentVersionId,
+);
+assert.ok(
+  baseVersion,
+  "Requested base version must exist in preserved baseline",
+);
 assert.ok(
   isDeepStrictEqual(w.document, original.document),
   "Active document, research, review, images and approval must remain unchanged",
@@ -21,6 +30,14 @@ assert.ok(
   isDeepStrictEqual(w.assets, original.assets),
   "Original assets must remain unchanged",
 );
+for (const record of original.editorialRecords || [])
+  assert.ok(
+    isDeepStrictEqual(
+      w.editorialRecords.find((r) => r.jobId === record.jobId),
+      record,
+    ),
+    "Previous writing and fact-check records must remain unchanged",
+  );
 for (const v of original.versions)
   assert.ok(
     isDeepStrictEqual(
@@ -33,7 +50,7 @@ assert.equal(w.versions.length, original.versions.length + 1);
 const nextNumber = Math.max(...original.versions.map((v) => v.version_no)) + 1;
 const candidate = w.versions.find((v) => v.version_no === nextNumber);
 assert.ok(candidate);
-assert.equal(candidate.parent_id, original.document.currentVersionId);
+assert.equal(candidate.parent_id, baseVersion.id);
 const writing = w.editorialRecords.find(
   (r) => r.versionId === candidate.id && r.editorial,
 );
@@ -98,10 +115,7 @@ await writeFile(
   JSON.stringify(summary, null, 2),
   { flag: "wx" },
 );
-for (const v of [
-  original.versions.find((v) => v.id === original.document.currentVersionId),
-  candidate,
-]) {
+for (const v of [baseVersion, candidate]) {
   const file = path.join(root, `draft-v${v.version_no}.md`),
     bytes = `# ${v.title}\n\n${v.content}\n`;
   try {
