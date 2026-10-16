@@ -14,7 +14,8 @@
     "diagnose": "node scripts/diagnose.mjs",
     "test": "node --test tests/*.test.mjs",
     "typecheck": "nuxt typecheck",
-    "experiment:natural": "node scripts/experiment-natural-writing.mjs"
+    "experiment:natural": "node scripts/experiment-natural-writing.mjs",
+    "experiment:planning": "node scripts/experiment-story-planning.mjs"
   },
   "dependencies": {
     "nuxt": "4.5.2",

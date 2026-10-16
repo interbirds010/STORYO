@@ -115,7 +115,15 @@ async function retrieve(input, signal, depth = 0) {
   }
   return r;
 }
-export async function verifySource(source, signal) {
+export function claimEvidence(text, claimQuotes) {
+  return [...new Set(claimQuotes)].slice(0, 10).map((q) => {
+    const normalized = normalize(q);
+    const position = normalized.length >= 12 ? quotePosition(text, normalized) : -1;
+    return { quote: q, matched: position >= 0,
+      excerpt: position >= 0 ? text.slice(Math.max(0, position - 180), position + q.length + 600) : "" };
+  });
+}
+export async function verifySource(source, signal, claimQuotes = []) {
   const accessedAt = new Date().toISOString();
   const base = {
     ...source,
@@ -142,10 +150,15 @@ export async function verifySource(source, signal) {
     const text = normalize($("body").text() || $.root().text());
     const quote = normalize(source.quote || "");
     const at = quote.length >= 12 ? quotePosition(text, quote) : -1;
-    const excerpt =
+    let excerpt =
       at >= 0
         ? text.slice(Math.max(0, at - 300), at + quote.length + 1800)
         : text.slice(0, 1800);
+    // One fetch, several exact quotations: retain every claim's context instead
+    // of silently losing facts outside the source's first excerpt window.
+    const evidenceChecks = claimEvidence(text, claimQuotes);
+    if (claimQuotes.length)
+      excerpt = [excerpt, ...evidenceChecks.filter((q) => q.matched).map((q) => q.excerpt)].join("\n\n[…]\n\n");
     return {
       ...base,
       resolvedUrl: r.url,
@@ -157,6 +170,7 @@ export async function verifySource(source, signal) {
           ? "원문 열람 및 제시 인용문 일치"
           : "페이지는 열렸지만 제시 인용문을 원문에서 확인하지 못함",
       excerpt,
+      ...(claimQuotes.length ? { evidenceChecks } : {}),
     };
   } catch (e) {
     if (signal?.aborted) throw e;
@@ -172,6 +186,15 @@ export async function verifySource(source, signal) {
             : "원문 접속 실패 또는 시간 초과",
     };
   }
+}
+export async function verifyResearchSources(research, signal) {
+  const out = [];
+  for (const source of research.sources) {
+    if (signal?.aborted) throw new Error("CANCELLED");
+    out.push(await verifySource(source, signal, research.claims
+      .filter((c) => c.sourceUrls.includes(source.url)).map((c) => c.quote)));
+  }
+  return out;
 }
 export async function verifySources(sources, signal) {
   const unique = [...new Map(sources.map((s) => [s.url, s])).values()].slice(

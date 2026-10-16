@@ -78,6 +78,11 @@ const labels: Record<string, string> = {
   partial: "부분 수정",
   images: "이미지 기획",
 };
+const planningLabels: Record<string, string> = {
+  question: "독자의 질문", evidence: "전개 근거", discovery: "중반 발견",
+  relevance: "일상 연결", progression: "반복 없는 전개", sources: "출처 확인",
+  enough: "충분", missing: "추가 조사", unsuitable: "부적합",
+};
 const findingLabels: Record<string, string> = {
   supported: "근거 연결",
   interpretation: "해석·제안",
@@ -751,6 +756,18 @@ onUnmounted(() => {
                 <div class="story-pattern">{{ s.pattern }}</div>
                 <h2>{{ s.title }}</h2>
                 <p class="story-promise">{{ s.promise }}</p>
+                <template v-if="s.readiness">
+                  <p><strong>{{ s.readiness.status }}</strong> · 사전 평가 / 사용자 검토 필요</p>
+                  <p><strong>중반의 발견</strong> · {{ s.discovery.text }}</p>
+                  <details>
+                    <summary>중심 사실과 조사 공백</summary>
+                    <p v-for="id in s.claimIds" :key="id">
+                      {{ id }} · {{ doc.research.claims.find((c: any) => c.id === id)?.text }}
+                    </p>
+                    <p v-for="gap in s.readiness.gaps" :key="gap">추가 조사 · {{ gap }}</p>
+                    <p v-for="(a, key) in s.assessment" :key="key">{{ planningLabels[String(key)] }} · {{ planningLabels[a.verdict] }} · {{ a.reason }}</p>
+                  </details>
+                </template>
                 <ol>
                   <li v-for="o in s.outline" :key="o">{{ o }}</li>
                 </ol>
@@ -760,7 +777,7 @@ onUnmounted(() => {
                 </div>
                 <button
                   class="button full"
-                  :disabled="busy"
+                  :disabled="busy || (s.readiness && s.readiness.status !== 'READY')"
                   @click="chooseStory(s.id)"
                 >
                   {{

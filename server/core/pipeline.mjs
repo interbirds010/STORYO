@@ -1,7 +1,9 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { runCodex, EngineError } from "./engine.mjs";
-import { verifySources, normalize, quotePosition } from "./sources.mjs";
+import { verifySources, verifyResearchSources, normalize, quotePosition } from "./sources.mjs";
+import { researchPrompt, planningPrompt, planningSchema, assessStories, assertStoryReady,
+  planningReviewPrompt, planningReviewSchema, reviewStories } from "./story-planning.mjs";
 import {
   getWorkspace,
   updateWorkspace,
@@ -12,7 +14,6 @@ import {
 import {
   discoverySchema,
   researchSchema,
-  storySchema,
   reviewSchema,
   imagesSchema,
   partialSchema,
@@ -133,10 +134,10 @@ export async function executeTask(request, context) {
   if (request.task === "research") {
     const r = await call(
       researchSchema,
-      `사용자가 선택한 주제 ${JSON.stringify(doc.topic)}. 실제 검색 및 원문 열람을 새로 수행하고, 필요한 사실과 반례/시점/한계를 조사하라. 공식 출처 우선 HTML 원문2~4개를 조사하라. 같은 조건에서 비교 가능한 실제 사례(제품명·사용량·가격·시점)를 찾아 주장별로 기록하라. 가격 역전 사례는 같은 제품의 조건별 수치가 모두 확인된 경우만 채택하고, 없으면 uncertainties에 미확인으로 남겨라. claims에는 이야기의 중반에서 새로 드러날 실제 발견도 담아라. 각 sources.quote는 실제 원문 연속문구25~80자다. claims.quote는 해당 source.quote와 같은 문구를 포함하고 sourceUrls로 주장별 원문을 매핑하라. 제품/가격/건강 수치는 문맥·연도·조건까지 확인 못하면 uncertain. 소비수요/수익은 추정. 검색 실패시 가짜 내용을 채우지 마라.`,
+      researchPrompt(doc.topic),
       true,
     );
-    const sources = await verifySources(r.output.sources, signal);
+    const sources = await verifyResearchSources(r.output, signal);
     const research = checkResearch({
       ...r.output,
       sources,
@@ -167,29 +168,17 @@ export async function executeTask(request, context) {
   const evidence = JSON.stringify({ topic: doc.topic, research: doc.research });
   if (request.task === "stories") {
     const r = await call(
-      storySchema,
-      `${evidence}\n검증된 supported 주장만 토대로 서로 다른 스토리3안을 제안하라. 자료에서 같은 조건의 실제 비교 사례를 먼저 찾고, 없으면 없는 사례를 만들지 말고 확인된 발견으로 전개하라. 대상 독자/일반적 생활 상황/도입의 궁금증/중반의 새 사실/문단별 역할과 인과 연결/결론을 outline에 담고 어떤 검증 claimIds를 쓰는지 명시하라. 각 문단은 새 정보나 판단으로 질문을 진전시키며 같은 교훈을 바꿔 반복하지 않는다. 가짜 체험·억지 반전 금지. 선택하지 않은 이야기를 강요하지 마라.`,
+      planningSchema,
+      planningPrompt(doc.topic, doc.research),
     );
-    if (
-      new Set(r.output.stories.map((s) => s.id)).size !== 3 ||
-      r.output.stories.some((s) =>
-        s.claimIds.some(
-          (id) =>
-            !doc.research.claims.some(
-              (c) => c.id === id && c.status === "supported",
-            ),
-        ),
-      )
-    )
-      throw new EngineError(
-        "SCHEMA",
-        "스토리의 근거 연결이 맞지 않아 채택하지 않았습니다.",
-      );
+    const initial = assessStories(r.output, doc.research);
+    const critique = await call(planningReviewSchema, planningReviewPrompt(doc.topic, doc.research, initial.stories));
+    const planned = reviewStories(initial, critique.output, doc.research);
     await updateWorkspace(
       workspace.id,
       {
         ...doc,
-        stories: r.output.stories,
+        stories: planned.stories,
         selectedStoryId: null,
         currentVersionId: null,
         review: null,
@@ -198,7 +187,7 @@ export async function executeTask(request, context) {
       },
       revision,
     );
-    return r;
+    return { ...r, output: planned, planningReview: critique };
   }
   const story = doc.stories.find((s) => s.id === doc.selectedStoryId);
   ensure(story);
@@ -208,6 +197,7 @@ export async function executeTask(request, context) {
     (v) => v.id === (request.versionId || doc.currentVersionId),
   );
   if (request.task === "draft") {
+    assertStoryReady(story, doc.research);
     const references = await writingReferences();
     const r = await call(
       writingSchema,

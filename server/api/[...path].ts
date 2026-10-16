@@ -15,6 +15,7 @@ import { jobRequest, topicSchema } from "../core/contracts.mjs";
 import { startJob, cancelJob, readJob, jobList, busy } from "../core/jobs.mjs";
 import { createAsset, listAssets, readAsset } from "../core/assets.mjs";
 import { chartRequest, renderChart } from "../core/charts.mjs";
+import { assertStoryReady } from "../core/story-planning.mjs";
 const uuid = z.string().uuid();
 async function limitedBody(event: any, max = 150000) {
   let size = 0;
@@ -141,6 +142,7 @@ export default defineEventHandler(async (event) => {
           .parse(await json(event));
         if (!w.document.stories.some((s: any) => s.id === b.storyId))
           throw new EngineError("INPUT", "스토리를 찾을 수 없습니다.");
+        assertStoryReady(w.document.stories.find((s: any) => s.id === b.storyId), w.document.research);
         return updateWorkspace(
           id,
           {

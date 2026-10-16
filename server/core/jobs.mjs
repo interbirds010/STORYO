@@ -3,6 +3,7 @@ import { saveJob, getJob, recentJobs, recoverJobs } from "./db.mjs";
 import { executeTask } from "./pipeline.mjs";
 import { EngineError } from "./engine.mjs";
 import { promptVersion } from "./editorial.mjs";
+import { planningVersion } from "./story-planning.mjs";
 let active = null,
   initialized = false;
 const finishedJobs = new Map();
@@ -28,6 +29,7 @@ export async function startJob(request) {
     effort: request.effort,
     request: structuredClone(request),
     promptVersion,
+    ...(["research", "stories"].includes(request.task) ? { planningVersion } : {}),
     startedAt: new Date().toISOString(),
     progress: { type: "queued", elapsedMs: 0, webCount: 0 },
     error: null,
@@ -76,7 +78,7 @@ export async function startJob(request) {
       job.state =
         code === "CANCELLED"
           ? "cancelled"
-          : ["AUTH", "LIMIT", "SEARCH_BLOCKED", "RESEARCH_BLOCKED"].includes(
+          : ["AUTH", "LIMIT", "SEARCH_BLOCKED", "RESEARCH_BLOCKED", "STORY_NOT_READY"].includes(
                 code,
               )
             ? "blocked"
