@@ -107,6 +107,7 @@ export const reviewSchema = z
               )
               .max(5),
             note: z.string().max(1200),
+            passageIds: z.array(z.string().max(40)).max(5),
           })
           .strict(),
       )
@@ -114,6 +115,7 @@ export const reviewSchema = z
       .max(25),
     summary: z.string().max(2500),
     needsChanges: z.boolean(),
+    requiredCaveats: z.array(z.string().max(1000)).max(10),
   })
   .strict();
 export const imagesSchema = z
@@ -155,9 +157,17 @@ export const jobRequest = z
     versionId: z.string().uuid().optional(),
     selection: z.string().min(1).max(8000).optional(),
     instruction: z.string().max(2000).optional(),
+    preserveCurrent: z.boolean().optional(),
     model: z
       .enum(["gpt-6.1-sol", "gpt-6-sol", "gpt-6-luna"])
       .default("gpt-6.1-sol"),
     effort: z.enum(["low", "medium", "high"]).default("medium"),
   })
-  .strict();
+  .strict()
+  .refine(
+    (r) =>
+      r.preserveCurrent === undefined || ["draft", "edit"].includes(r.task),
+    {
+      message: "비교용 저장은 작가·편집 원고에만 사용할 수 있습니다.",
+    },
+  );

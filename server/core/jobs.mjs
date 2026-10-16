@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { saveJob, getJob, recentJobs, recoverJobs } from "./db.mjs";
 import { executeTask } from "./pipeline.mjs";
 import { EngineError } from "./engine.mjs";
+import { promptVersion } from "./editorial.mjs";
 let active = null,
   initialized = false;
 const finishedJobs = new Map();
@@ -26,7 +27,7 @@ export async function startJob(request) {
     model: request.model,
     effort: request.effort,
     request: structuredClone(request),
-    promptVersion: "phase1-20261016-v1",
+    promptVersion,
     startedAt: new Date().toISOString(),
     progress: { type: "queued", elapsedMs: 0, webCount: 0 },
     error: null,

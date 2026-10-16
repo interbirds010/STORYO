@@ -50,6 +50,19 @@ const selectedStory = computed(() =>
 const comparison = computed(() =>
   workspace.value?.versions?.find((v: any) => v.id === compareId.value),
 );
+const editorialTarget = computed(() => comparison.value || current.value);
+const editorialRecord = computed(() =>
+  workspace.value?.editorialRecords?.find(
+    (r: any) => r.versionId === editorialTarget.value?.id && r.editorial,
+  ),
+);
+const comparisonReview = computed(
+  () =>
+    comparison.value &&
+    workspace.value?.editorialRecords?.find(
+      (r: any) => r.versionId === comparison.value.id && r.review,
+    )?.review,
+);
 const paragraphs = computed<string[]>(() =>
   String(content.value)
     .split(/\n\s*\n/)
@@ -160,7 +173,7 @@ async function chooseTopic(t: any) {
     await refreshList();
   });
 }
-async function run(task: string) {
+async function run(task: string, preserveCurrent = false, versionId?: string) {
   if (dirty.value) {
     error.value = "편집한 원고를 먼저 새 버전으로 저장하세요.";
     return;
@@ -169,7 +182,8 @@ async function run(task: string) {
     const request: any = { task, model: model.value, effort: effort.value };
     if (task !== "discover") request.workspaceId = workspace.value.id;
     if (["factcheck", "edit", "partial", "images"].includes(task))
-      request.versionId = current.value.id;
+      request.versionId = versionId || current.value.id;
+    if (preserveCurrent) request.preserveCurrent = true;
     if (task === "partial") {
       if (!selectedText.value) {
         error.value = "원고에서 수정할 문장을 드래그해 선택하세요.";
@@ -204,6 +218,11 @@ async function poll() {
           notice.value = `주제 10개 중 ${j.result.output.verifiedCount}개의 원문 인용을 확인했습니다.`;
         } else {
           await reloadWorkspace();
+          if (j.result?.output?.preservedCurrent) {
+            compareId.value = j.result.output.version.id;
+            notice.value =
+              "현재 원고·이미지·승인은 그대로 두고 비교용 버전을 추가했습니다. 새 버전을 사실 검증한 뒤 직접 검토하세요.";
+          }
           if (j.task === "research") step.value = "research";
           if (j.task === "stories") step.value = "stories";
           if (["draft", "edit", "partial", "factcheck"].includes(j.task))
@@ -860,6 +879,12 @@ onUnmounted(() => {
                     >
                       문장 편집</button
                     ><button
+                      class="button full"
+                      :disabled="busy || dirty || !review"
+                      @click="run('edit', true)"
+                    >
+                      현재 원고 유지 · 비교용 편집</button
+                    ><button
                       class="text-button"
                       :disabled="busy || dirty"
                       @click="run('draft')"
@@ -937,7 +962,9 @@ onUnmounted(() => {
                 </div>
                 <div class="compare-columns">
                   <article>
-                    <h3>이전 · {{ comparison.title }}</h3>
+                    <h3>
+                      비교 v{{ comparison.version_no }} · {{ comparison.title }}
+                    </h3>
                     <pre>{{ comparison.content }}</pre>
                   </article>
                   <article>
@@ -945,10 +972,90 @@ onUnmounted(() => {
                     <pre>{{ content }}</pre>
                   </article>
                 </div>
+                <button
+                  class="button"
+                  :disabled="busy || dirty"
+                  @click="run('factcheck', false, comparison.id)"
+                >
+                  비교 원고 사실 검증
+                </button>
+                <div v-if="comparisonReview" class="review-panel">
+                  <h3>
+                    비교 원고 검증 기록 ·
+                    {{
+                      comparisonReview.needsChanges
+                        ? "수정 필요"
+                        : "사람 확인 필요"
+                    }}
+                  </h3>
+                  <p>{{ comparisonReview.summary }}</p>
+                  <p
+                    v-for="(c, i) in comparisonReview.requiredCaveats || []"
+                    :key="'caveat-' + i"
+                  >
+                    {{ c }}
+                  </p>
+                  <div
+                    v-for="(f, i) in comparisonReview.findings"
+                    :key="i"
+                    class="finding"
+                  >
+                    <strong>{{ findingLabels[f.status] }}</strong>
+                    <div>
+                      {{ f.claim }}<small>{{ f.note }}</small>
+                    </div>
+                  </div>
+                </div>
               </section>
+              <details v-if="editorialRecord" class="review-panel">
+                <summary>
+                  v{{ editorialTarget.version_no }} 이야기 계획·문단 근거
+                  (본문과 별도)
+                </summary>
+                <p>
+                  <strong>중심 질문</strong>
+                  {{ editorialRecord.editorial.plan.readerQuestion }}
+                </p>
+                <p>
+                  <strong>중반의 발견</strong>
+                  {{ editorialRecord.editorial.plan.midpointDiscovery }}
+                </p>
+                <p>
+                  <strong>비교의 한계</strong>
+                  {{ editorialRecord.editorial.plan.comparisonLimits }}
+                </p>
+                <div
+                  v-for="p in editorialRecord.editorial.paragraphs"
+                  :key="p.number"
+                  class="finding"
+                >
+                  <strong>문단 {{ p.number }}</strong>
+                  <div>
+                    {{ p.adds
+                    }}<small
+                      >{{ p.linkFromPrevious }} · 근거
+                      {{ p.factIds.join(", ") || "생활 맥락·해석" }}</small
+                    >
+                  </div>
+                </div>
+                <div
+                  v-for="f in editorialRecord.editorial.facts"
+                  :key="f.id"
+                  class="finding"
+                >
+                  <strong>{{ f.id }}</strong>
+                  <div>
+                    {{ f.claim
+                    }}<small>{{ f.quote }} · {{ f.limitation }}</small
+                    ><a :href="f.sourceUrl" target="_blank" rel="noreferrer"
+                      >원문</a
+                    >
+                  </div>
+                </div>
+              </details>
               <section v-if="review" class="review-panel">
                 <div class="section-heading">
-                  <h2>사실 검토 기록</h2>
+                  <h2>현재 v{{ current.version_no }} 사실 검토 기록</h2>
                   <span
                     :class="[
                       'evidence-pill',

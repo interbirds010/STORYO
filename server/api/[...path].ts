@@ -9,6 +9,7 @@ import {
   updateWorkspace,
   versions,
   appendVersion,
+  editorialRecords,
 } from "../core/db.mjs";
 import { jobRequest, topicSchema } from "../core/contracts.mjs";
 import { startJob, cancelJob, readJob, jobList, busy } from "../core/jobs.mjs";
@@ -124,6 +125,7 @@ export default defineEventHandler(async (event) => {
           ...w,
           versions: await versions(id),
           assets: await listAssets(id),
+          editorialRecords: await editorialRecords(id),
         };
       if (parts[2] === "versions" && event.method === "GET")
         return versions(id);

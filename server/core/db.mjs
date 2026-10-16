@@ -67,7 +67,7 @@ export async function versions(id) {
 }
 export async function appendVersion(
   id,
-  { title, content, stage = "manual", parentId = null },
+  { title, content, stage = "manual", parentId = null, activate = true },
   expectedRevision,
 ) {
   const conn = await (await database()).getConnection();
@@ -100,15 +100,17 @@ export async function appendVersion(
       "INSERT INTO storyo_versions(id,workspace_id,version_no,stage,title,content,parent_id) VALUES (?,?,?,?,?,?,?)",
       [v.id, id, v.version_no, stage, title, content, parentId],
     );
-    const doc = parseDocument(w.document);
-    doc.currentVersionId = v.id;
-    doc.approvedVersionId = null;
-    doc.review = null;
-    doc.images = [];
-    await conn.query(
-      "UPDATE storyo_workspaces SET document=?,revision=revision+1,updated_at=CURRENT_TIMESTAMP(3) WHERE id=?",
-      [JSON.stringify(doc), id],
-    );
+    if (activate) {
+      const doc = parseDocument(w.document);
+      doc.currentVersionId = v.id;
+      doc.approvedVersionId = null;
+      doc.review = null;
+      doc.images = [];
+      await conn.query(
+        "UPDATE storyo_workspaces SET document=?,revision=revision+1,updated_at=CURRENT_TIMESTAMP(3) WHERE id=?",
+        [JSON.stringify(doc), id],
+      );
+    }
     await conn.commit();
     return v;
   } catch (e) {
@@ -117,6 +119,23 @@ export async function appendVersion(
   } finally {
     conn.release();
   }
+}
+export async function editorialRecords(workspaceId) {
+  const rows = await query(
+    "SELECT detail FROM storyo_jobs WHERE workspace_id=? AND state='succeeded' AND task IN ('draft','edit','factcheck') ORDER BY created_at DESC LIMIT 100",
+    [workspaceId],
+  );
+  return rows
+    .map((r) => parseDocument(r.detail))
+    .map((j) => ({
+      jobId: j.id,
+      task: j.task,
+      promptVersion: j.promptVersion,
+      versionId: j.result?.output?.version?.id || j.result?.output?.versionId,
+      editorial: j.result?.output?.editorial || null,
+      review: j.task === "factcheck" ? j.result?.output : null,
+    }))
+    .filter((r) => r.versionId);
 }
 export async function saveJob(job) {
   await query(
