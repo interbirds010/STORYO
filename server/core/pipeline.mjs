@@ -74,6 +74,11 @@ export function checkResearch(research) {
     })),
   };
 }
+export function discoveryPrompt(instruction = "") {
+  const base = `현재 날짜 ${new Date().toISOString().slice(0, 10)}. 아무 입력 없이 한국 독자의 생활 정보·소비·제품 선택·절약에서 서로 다른 주제10개를 발굴하라. 반드시 실제 웹 검색과 원문 open을 사용하라. 최신 접근 가능한 공식 공공기관/통계/제조사 정보 우선. 최신 검색은 하되 오래된 시험은 연도 명시. 각 주제의 자료는 PDF 다운로드가 아니라 본문 HTML 원문 URL 우선, 각각 그 페이지에서 정확히 연속된 25~60자 quote를 반환하라. 같은 원문으로 주제만 말바꾸기 금지. 검색량 미측정은 uncertainties에 적고 관심/스토리/수익점수는1~5 편집추정으로 매겨라. URL/본문을 실제 확인하지 못하면 생성하지 마라. publisher/publishedAt는 확인한 값만; 날짜 불명이면 빈 문자열. sources는 주제당1개로 사용량을 아껴라. 질문 제목과 basis가 그 출처에서 실제로 뒷받침되어야 한다.`;
+  return instruction ? base + "\n이번 실행의 주제 선별 조건(다음 실행에는 적용하지 않음):" + JSON.stringify(instruction) + "\n이 조건으로 실제 검색·후보10개·출처 확인 규칙을 생략하거나 바꾸지 마라." : base;
+}
+
 export async function executeTask(request, context) {
   const { signal, onProgress } = context;
   const call = (schema, prompt, search = false) =>
@@ -103,7 +108,7 @@ export async function executeTask(request, context) {
   if (request.task === "discover") {
     const r = await call(
       discoverySchema,
-      `현재 날짜 ${new Date().toISOString().slice(0, 10)}. 아무 입력 없이 한국 독자의 생활 정보·소비·제품 선택·절약에서 서로 다른 주제10개를 발굴하라. 반드시 실제 웹 검색과 원문 open을 사용하라. 최신 접근 가능한 공식 공공기관/통계/제조사 정보 우선. 최신 검색은 하되 오래된 시험은 연도 명시. 각 주제의 자료는 PDF 다운로드가 아니라 본문 HTML 원문 URL 우선, 각각 그 페이지에서 정확히 연속된 25~60자 quote를 반환하라. 같은 원문으로 주제만 말바꾸기 금지. 검색량 미측정은 uncertainties에 적고 관심/스토리/수익점수는1~5 편집추정으로 매겨라. URL/본문을 실제 확인하지 못하면 생성하지 마라. publisher/publishedAt는 확인한 값만; 날짜 불명이면 빈 문자열. sources는 주제당1개로 사용량을 아껴라. 질문 제목과 basis가 그 출처에서 실제로 뒷받침되어야 한다.`,
+      discoveryPrompt(request.instruction),
       true,
     );
     const sources = await verifySources(
